@@ -6,8 +6,9 @@
 
 .global uart1_init
 .global uart1_send
-.global uart1_recv
+.global uart1_send_str
 .global uart1_echo
+.global uart1_greet
 
 
 .thumb_func
@@ -75,48 +76,83 @@ uart1_init:
 
 .thumb_func
 uart1_send:
-wait_txe:
     ldr r1, =USART1_SR
-    ldr r2, [r1]
-    tst r2, #(1 << 7)   @ TXE = 1 ?
-    beq wait_txe         @ wait if transmit data register not empty
+    ldr r2, =USART1_DR
 
-    ldr r1, =USART1_DR
-    strb r0, [r1]        @ send byte from r0
+wait_txe:
+    ldr r3, [r1]
+    tst r3, #(1 << 7)  @ TXE=1?
+    beq wait_txe       @ wait if transmit data register not empty
+    strb r0, [r2]      @ send byte from r0
 
-    bx lr                @ return
+    bx lr              @ return
 
 
 .thumb_func
-uart1_recv:
-wait_rxne:
+uart1_send_str:
+    ldr r0, =uart_msg
+
     ldr r1, =USART1_SR
-    ldr r2, [r1]
-    tst r2, #(1 << 5)    @ RXNE = 1 ?
-    beq wait_rxne        @ wait if no data received
+    ldr r2, =USART1_DR
 
-    ldr r1, =USART1_DR
-    ldrb r0, [r1]        @ read received byte -> r0
+loop:
+    ldrb r3, [r0], #1
+    cbz r3, done
 
-    bx lr                @ return
+wait:
+    ldr r4, [r1]
+    tst r4, #(1<<7)
+    beq wait
+
+    strb r3, [r2]
+    b loop
+done:
+
+    bx lr
+
+
+.thumb_func
+uart1_greet:
+    push {lr}
+
+    ldr r0, =uart_delay   @ uart_delay
+    ldr r0, [r0]
+
+    ldr r1, =ms_counter   @ ms_counter
+    ldr r1, [r1]
+
+    ldr r2, =uart_counter @ uart_counter
+    ldr r3, [r2]
+
+
+    sub r3, r1, r3    @ last_greet = ms_counter - uart_counter
+    cmp r3, r0
+    blt skip_greet
+
+    str r1, [r2]
+    bl uart1_send_str
+skip_greet:
+
+    pop {lr}
+    bx lr
 
 
 .thumb_func
 uart1_echo:
+    push {lr}
+
     ldr r1, =USART1_SR
     ldr r2, =USART1_DR
 
     ldr r3, [r1]
-    tst r3, #(1 << 5)      @ RXNE = 1 ?
-    beq exit_uart_echo     @ no data → return
+    tst r3, #(1 << 5)   @ RXNE = 1 ?
+    beq exit_echo       @ no data → return
 
-    ldrb r0, [r2]          @ read received byte
+    ldrb r0, [r2]       @ read received byte
+    bl uart1_send
+exit_echo:
 
-    tst r3, #(1 << 7)      @ TXE = 1 ?
-    beq exit_uart_echo     @ transmit not ready → return
+    pop {lr}
+    bx lr               @ return
 
-    strb r0, [r2]          @ send byte back
-
-exit_uart_echo:
-    bx lr                  @ return
 

@@ -5,6 +5,7 @@
 .include "inc/regs.inc"
 
 .global led_init
+.global led_toggle
 .global led_blink
 
 
@@ -31,7 +32,7 @@ led_init:
 
 
 .thumb_func
-led_blink:
+led_toggle:
     @ -------------------
     @ Toggle PC13 output
     @ -------------------
@@ -41,3 +42,30 @@ led_blink:
     str r2, [r1]              @ write back
 
     bx lr                     @ return
+
+
+.thumb_func
+led_blink:
+    push {lr}
+
+    ldr r0, =led_delay   @ led_delay
+    ldr r0, [r0]
+
+    ldr r1, =ms_counter  @ ms_counter
+    ldr r1, [r1]
+
+    ldr r2, =led_counter @ led_counter
+    ldr r3, [r2]
+
+
+    sub r3, r1, r3      @ last_blink = ms_counter - led_counter
+    cmp r3, r0
+    blt skip_led
+
+    str r1, [r2]
+    bl led_toggle
+skip_led:
+
+    pop {lr}
+    bx lr
+

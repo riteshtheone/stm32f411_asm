@@ -63,7 +63,11 @@ systick_poll:
     tst r2, #(1 << 16)              @ check COUNTFLAG
     beq poll_exit                   @ exit if not yet elapsed
 
-    add r4, r4, #1                  @ increment ms_counter
+    ldr r1, =ms_counter             @ ms_counter addr
+    ldr r2, [r1]                    @ ms_counter
+    add r2, r2, #1                  @ increment ms_counter
+    str r2, [r1]                    @ store ms_counter
 
 poll_exit:
     bx lr
+

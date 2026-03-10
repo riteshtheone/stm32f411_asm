@@ -1,5 +1,6 @@
 TARGET = firmware
 CPU    = -mcpu=cortex-m4 -mthumb
+
 ASFLAGS = $(CPU) -g
 
 SRC = src
@@ -28,6 +29,9 @@ build: $(OUT)
 	@arm-none-eabi-as \
 		$(ASFLAGS) $(SRC)/uart.s -o $(OUT)/uart.o
 
+	@arm-none-eabi-as \
+		$(ASFLAGS) $(SRC)/data.s -o $(OUT)/data.o
+
 	@arm-none-eabi-ld \
 		-T linker.ld \
 		-nostdlib \
@@ -36,6 +40,7 @@ build: $(OUT)
 		$(OUT)/led.o \
 		$(OUT)/systick.o \
 		$(OUT)/uart.o \
+		$(OUT)/data.o \
 		-Map=$(OUT)/$(TARGET).map \
 		-o $(OUT)/$(TARGET).elf
 
@@ -52,19 +57,16 @@ flash:
 server:
 	st-util
 
-gdb:
+debug:
 	arm-none-eabi-gdb \
 		$(OUT)/$(TARGET).elf \
 		-ex "target extended-remote :4242"
 
 
 IP = 10.99.228.140
-rflash:
+upload:
 	# scp -r ~/asm_stm32 pi@$(IP):~/
-	rsync -av --exclude='.git' ~/asm_stm32 pi@$(IP):~/
-	ssh pi@$(IP) "cd asm_stm32 && make clean build flash "
-rserver:
-	ssh pi@$(IP) "cd asm_stm32 && make server"
-rgdb:
-	ssh pi@$(IP) "cd asm_stm32 && make gdb"
+	rsync -av --exclude='.git' ~/asm_stm32 pi@$(IP):~/	
+rflash: upload
+	ssh pi@$(IP) "cd asm_stm32 && make clean build flash"
 
